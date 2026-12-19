@@ -1,7 +1,7 @@
 using UnityEngine;
 
 public class UnitView : MonoBehaviour {
-    public NetUnit state;
+    [System.NonSerialized] public NetUnit state;
 
     private SpriteRenderer spriteRenderer; 
     [Header("Unique Unit Mask")]
@@ -70,9 +70,16 @@ public class UnitView : MonoBehaviour {
     }
 
     public void Kill() {
-        if (audioSource != null && deathSound != null)
+        float delay = 0f;
+        if (audioSource != null && deathSound != null) {
             audioSource.PlayOneShot(deathSound);
-        Destroy(gameObject);
+            delay = deathSound.length;
+        }
+
+        if (spriteRenderer != null)
+            spriteRenderer.enabled = false;
+
+        Destroy(gameObject, delay);
     }
 
     private Color playerColor(int playerId) {

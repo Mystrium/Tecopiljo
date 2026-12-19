@@ -33,3 +33,7 @@ MemoryCaptures/
 
 # Krita backup files
 *.kra~
+
+Assets/_Recovery
+Tests/Tecopiljo.Tests/bin
+Tests/Tecopiljo.Tests/obj

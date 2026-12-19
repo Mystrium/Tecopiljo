@@ -1,8 +1,9 @@
-using System.Threading.Tasks;
-using UnityEngine.UI;
-using UnityEngine;
+using System;
 using System.Net;
 using System.Net.Sockets;
+using System.Threading.Tasks;
+using UnityEngine;
+using UnityEngine.UI;
 
 public class NetworkUIController : MonoBehaviour {
     [Header("Network UI")]
@@ -13,8 +14,6 @@ public class NetworkUIController : MonoBehaviour {
     public Text statusText;
 
     [Header("Game UI")]
-    public Button moveBtn;
-    public RectTransform movableRect;
     public Button startPlay;
 
     [Header("Innit UI")]
@@ -26,22 +25,21 @@ public class NetworkUIController : MonoBehaviour {
     public GameObject mainMenuPanel;
     public GameObject multiplayerPanel;
     public GameObject unitPanel;
-    public GameObject gamePanel;
     public GameObject innitPanel;
 
     [Header("Buttons")]
     public Button singlePlayer;
     public Button multiPlayer;
     [Header("Unit Panel")]
-    public Button attackBtn;
-    public Button spawnBtn;
+    public ActionPanel actionPanel;
 
     [Header("Other")]
     public GameObject Mapper;
 
     // TCP Sockets
     private Server server;
-    private Client client;
+    private ClientConnection connection;
+    private ClientLogic clientLogic;
 
     // Backend logic
     private ServerLogic serverLogic;
@@ -49,6 +47,7 @@ public class NetworkUIController : MonoBehaviour {
 
     void Start() {
         MapScript = Mapper.GetComponent<MapManager>();
+        InitClient();
 
         hostBtn.onClick.AddListener(() => StartHost());
         connectBtn.onClick.AddListener(() => _ = StartClient());
@@ -58,8 +57,13 @@ public class NetworkUIController : MonoBehaviour {
         singlePlayer.onClick.AddListener(() => StartHost()); // illusion
         multiPlayer.onClick.AddListener(ShowMultiplayer);
 
-        attackBtn.onClick.AddListener(MapScript.OnAttackButtonPressed);
-        spawnBtn.onClick.AddListener(MapScript.OnSpawnButtonPressed);
+        if (actionPanel != null) {
+            actionPanel.OnAbilityPicked += MapScript.BeginAbility;
+            MapScript.OnSelectionChanged += HandleSelectionChanged;
+            MapScript.OnAbilityModeChanged += actionPanel.Highlight;
+        } else {
+            Debug.LogWarning("[UI] Action Panel is not assigned in NetworkUIController.");
+        }
 
         ShowMainMenu();
         if (string.IsNullOrEmpty(portInput.text)) portInput.text = "7777";
@@ -74,67 +78,123 @@ public class NetworkUIController : MonoBehaviour {
         MapScript.GetClickedTile();
     }
 
-    public void ShowMainMenu() {    mainMenuPanel.SetActive(true);  multiplayerPanel.SetActive(false); gamePanel.SetActive(false); innitPanel.SetActive(false); unitPanel.SetActive(false); }
-    public void ShowMultiplayer() { mainMenuPanel.SetActive(false); multiplayerPanel.SetActive(true);  gamePanel.SetActive(false); innitPanel.SetActive(false); unitPanel.SetActive(false); }
-    public void ShowInnit() {       mainMenuPanel.SetActive(false); multiplayerPanel.SetActive(false); gamePanel.SetActive(false); innitPanel.SetActive(true);  unitPanel.SetActive(false); }
-    public void ShowGame() {        mainMenuPanel.SetActive(false); multiplayerPanel.SetActive(false); gamePanel.SetActive(false);  innitPanel.SetActive(false); unitPanel.SetActive(true); }
+    public void ShowMainMenu() {    mainMenuPanel.SetActive(true);  multiplayerPanel.SetActive(false); innitPanel.SetActive(false); unitPanel.SetActive(false); }
+    public void ShowMultiplayer() { mainMenuPanel.SetActive(false); multiplayerPanel.SetActive(true);  innitPanel.SetActive(false); unitPanel.SetActive(false); }
+    public void ShowInnit() {       mainMenuPanel.SetActive(false); multiplayerPanel.SetActive(false); innitPanel.SetActive(true);  unitPanel.SetActive(false); }
+    public void ShowGame() {        mainMenuPanel.SetActive(false); multiplayerPanel.SetActive(false);  innitPanel.SetActive(false); unitPanel.SetActive(true); }
+
+    private void InitClient() {
+        clientLogic?.Dispose();
+        connection?.Dispose();
+
+        connection = new ClientConnection();
+        clientLogic = new ClientLogic(MapScript, connection);
+        clientLogic.OnServerError += HandleServerError;
+        clientLogic.OnDisconnected += HandleDisconnected;
+    }
+
+    // Buttons only for the units of the local player.
+    private void HandleSelectionChanged(NetUnit unit) {
+        if (unit != null && unit.playerIdx == clientLogic.LocalPlayerId)
+            actionPanel.Show(UnitDefs.Get(unit.type));
+        else
+            actionPanel.Hide();
+    }
+
+    private void HandleServerError(string message) {
+        statusText.text = message;
+    }
+
+    private void HandleDisconnected() {
+        // Host closed / connection lost (or we left ourselves): back to the menu.
+        statusText.text = "Disconnected";
+        MapScript.ResetWorld();
+        ShowMainMenu();
+        SetButtonsInteractable(true);
+    }
+
+    private bool TryGetPort(out int port) {
+        if (int.TryParse(portInput.text, out port) && port > 0 && port <= 65535)
+            return true;
+
+        statusText.text = "Invalid port";
+        return false;
+    }
 
     void StartGame() {
-        int width = int.Parse(widthInput.text);
-        int height = int.Parse(heightInput.text);
+        if (!int.TryParse(widthInput.text, out int width) || !int.TryParse(heightInput.text, out int height)) {
+            statusText.text = "Invalid map size";
+            return;
+        }
 
-        client.RequestMap(width, height);
+        clientLogic.RequestMap(width, height);
         ShowGame();
     }
 
     async void StartHost() {
+        if (!TryGetPort(out int port)) return;
+
         SetButtonsInteractable(false);
-        statusText.text = "Starting host on " + GetLocalIPAddress() + ":" + portInput.text;
+        statusText.text = "Starting host on " + GetLocalIPAddress() + ":" + port;
 
-        server = new Server();
-
-        int port = int.Parse(portInput.text);
-        server.start(port);
-        await StartLocalClient();
-    }
-
-    async Task StartLocalClient() {
-        client = new Client(MapScript);
-        int port = int.Parse(portInput.text);
-
-        client.OnClientConnected += () => {
-            statusText.text = GetLocalIPAddress() + ':' + port;
-            SetButtonsInteractable(true);
-        };
-        client.OnClientDisconnected += () => {
-            statusText.text = "Server stopped";
+        try {
+            server?.Dispose();
+            server = new Server();
+            server.start(port);
+            await StartLocalClient(port);
+        } catch (Exception ex) {
+            // e.g. the port is already in use
+            Debug.LogError("[UI] Cannot start host: " + ex.Message);
+            server?.Dispose();
+            server = null;
+            statusText.text = "Cannot start host: " + ex.Message;
             SetButtonsInteractable(true);
             ShowMainMenu();
-        };
+        }
+    }
 
-        await client.StartClientAsync("127.0.0.1", port);
+    async Task StartLocalClient(int port) {
+        InitClient();
+
+        bool connected = await connection.ConnectAsync("127.0.0.1", port);
+        SetButtonsInteractable(true);
+
+        if (connected) {
+            statusText.text = GetLocalIPAddress() + ':' + port;
+        } else {
+            server?.Dispose();
+            server = null;
+            statusText.text = "Server stopped";
+            ShowMainMenu();
+        }
     }
 
     async Task StartClient() {
+        if (!TryGetPort(out int port)) return;
+
         SetButtonsInteractable(false);
         statusText.text = "Connecting...";
 
-        client = new Client(MapScript);
-
-        client.OnClientConnected += () => {
-            statusText.text = "Connected to host";
-            SetButtonsInteractable(true);
-            ShowGame();
-        };
-        client.OnClientDisconnected += () => {
-            statusText.text = "Host stopped / Disconnected";
-            SetButtonsInteractable(true);
-            ShowMainMenu();
-        };
+        try {
+            InitClient();
 
         string ip = ipInput.text.Trim();
-        int port = int.Parse(portInput.text);
-        await client.StartClientAsync(ip, port);
+            bool connected = await connection.ConnectAsync(ip, port);
+            SetButtonsInteractable(true);
+
+            if (connected) {
+                statusText.text = "Connected to host";
+                ShowGame();
+            } else {
+                statusText.text = "Host stopped / Disconnected";
+                ShowMainMenu();
+            }
+        } catch (Exception ex) {
+            Debug.LogError("[UI] Cannot connect: " + ex.Message);
+            statusText.text = "Cannot connect: " + ex.Message;
+            SetButtonsInteractable(true);
+            ShowMainMenu();
+        }
     }
 
     // --- Helpers ---
@@ -153,16 +213,21 @@ public class NetworkUIController : MonoBehaviour {
     }
 
     public void OnQuitPressed() {
-        if(mainMenuPanel.activeSelf) {
+        if (mainMenuPanel.activeSelf) {
             Debug.Log("bye");
             Application.Quit();
         } else {
             statusText.text = "Closing...";
-            if (server != null)
+            if (server != null) {
                 server.Dispose();
+                server = null;
+            }
 
-            if (client != null)
-                client.Dispose();
+            if (connection != null) {
+                connection.Disconnect();
+            }
+
+            MapScript.ResetWorld();
         }
     }
 
@@ -171,5 +236,11 @@ public class NetworkUIController : MonoBehaviour {
             hostBtn.interactable = state;
             connectBtn.interactable = state;
         });
+    }
+
+    void OnDestroy() {
+        clientLogic?.Dispose();
+        connection?.Dispose();
+        server?.Dispose();
     }
 }
