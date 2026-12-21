@@ -3,7 +3,8 @@ using UnityEngine;
 public class UnitView : MonoBehaviour {
     [System.NonSerialized] public NetUnit state;
 
-    private SpriteRenderer spriteRenderer; 
+    private SpriteRenderer spriteRenderer;
+    private Vector3 baseScale = Vector3.one;
     [Header("Unique Unit Mask")]
     public Texture2D unitMaskTexture; 
     private MaterialPropertyBlock propBlock;
@@ -18,6 +19,7 @@ public class UnitView : MonoBehaviour {
             audioSource = GetComponent<AudioSource>();
         }
         this.state = serverData;
+        baseScale = transform.localScale;
 
         spriteRenderer = GetComponent<SpriteRenderer>();
 
@@ -54,24 +56,35 @@ public class UnitView : MonoBehaviour {
     }
 
     public void Select() {
-        transform.localScale = new Vector3(2.1f, 2.1f, 1);
+        transform.localScale = baseScale * 1.05f;
         transform.position += new Vector3(0, 0.2f, 0);
     }
 
     public void Deselect() {
-        transform.localScale = new Vector3(2, 2, 1);
+        transform.localScale = baseScale;
         transform.position -= new Vector3(0, 0.2f, 0);
     }
 
+    // false: the unit is in the fog (an enemy that nobody sees): not drawn, not clickable, silent.
+    public bool IsVisible { get; private set; } = true;
+
+    public void SetVisible(bool visible) {
+        if (IsVisible == visible) return;
+        IsVisible = visible;
+
+        foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
+            r.enabled = visible;
+    }
+
     public void PlayHitSound() {
-        if (audioSource != null && hitSound != null) {
+        if (IsVisible && audioSource != null && hitSound != null) {
             audioSource.PlayOneShot(hitSound);
         }
     }
 
     public void Kill() {
         float delay = 0f;
-        if (audioSource != null && deathSound != null) {
+        if (IsVisible && audioSource != null && deathSound != null) {
             audioSource.PlayOneShot(deathSound);
             delay = deathSound.length;
         }

@@ -5,6 +5,9 @@ mobile
 multiplayer
 axial coords
 
+# ToDo
+    hex fog of war light
+
 
 # Setting:
     hexagon

@@ -48,6 +48,10 @@ public class Game {
         return World.Units.LastOrDefault(u => u.playerIdx == player);
     }
 
+    public NetUnit Place(UnitType type, int player, int x, int y) {
+        return World.AddUnit(type, player, x, y);
+    }
+
     // attack = use the ability on the tile where the target stands
     public void Attack(int sender, NetUnit attacker, NetUnit target) {
         Use(sender, attacker.unitId, AbilityId.Attack, target.x, target.y);

@@ -81,7 +81,7 @@ public class NetworkUIController : MonoBehaviour {
     public void ShowMainMenu() {    mainMenuPanel.SetActive(true);  multiplayerPanel.SetActive(false); innitPanel.SetActive(false); unitPanel.SetActive(false); }
     public void ShowMultiplayer() { mainMenuPanel.SetActive(false); multiplayerPanel.SetActive(true);  innitPanel.SetActive(false); unitPanel.SetActive(false); }
     public void ShowInnit() {       mainMenuPanel.SetActive(false); multiplayerPanel.SetActive(false); innitPanel.SetActive(true);  unitPanel.SetActive(false); }
-    public void ShowGame() {        mainMenuPanel.SetActive(false); multiplayerPanel.SetActive(false);  innitPanel.SetActive(false); unitPanel.SetActive(true); }
+    public void ShowGame() {        mainMenuPanel.SetActive(false); multiplayerPanel.SetActive(false);  innitPanel.SetActive(false); unitPanel.SetActive(true); Screen.sleepTimeout = SleepTimeout.NeverSleep; }
 
     private void InitClient() {
         clientLogic?.Dispose();
@@ -228,6 +228,7 @@ public class NetworkUIController : MonoBehaviour {
             }
 
             MapScript.ResetWorld();
+            Screen.sleepTimeout = SleepTimeout.SystemSetting;
         }
     }
 

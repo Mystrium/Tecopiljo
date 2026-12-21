@@ -18,6 +18,7 @@ public enum NetType : byte {
     UnitMoved = 121,
     UnitAttacked = 122,
     UnitRemoved = 123,      // the owner left the game
+    TileFlashed = 124,      // a Flash lit a tile: only for the owner of the unit
 
     Error = 255,            // only to the sender of the failed request
 }

@@ -30,6 +30,7 @@ public class ServerLogic {
         abilities = new Dictionary<AbilityId, Ability> {
             { AbilityId.Move,   new MoveAbility() },
             { AbilityId.Attack, new AttackAbility() },
+            { AbilityId.Flash,  new FlashAbility() },
         };
 
         // Every spawn ability from the table works with the same class.
@@ -60,12 +61,17 @@ public class ServerLogic {
             outbox.SendTo(senderId, NetMsg.Create(NetType.Error, new ErrorPayload { message = error }));
     }
 
-    // The player left: his units disappear for everybody.
-    public void OnPlayerDisconnected(int playerId, IServerOutbox outbox) {
+    // A new client connected. If the match is already running, he gets the map and all
+    // living units (only him), so he can join at any moment.
+    public void OnPlayerConnected(int playerId, IServerOutbox outbox) {
         if (!world.HasMap) return;
 
-        foreach (NetUnit unit in world.RemoveUnitsOf(playerId)) {
-            outbox.Broadcast(NetMsg.Create(NetType.UnitRemoved, new UnitRemovedPayload { unitId = unit.unitId }));
+        outbox.SendTo(playerId, NetMsg.Create(NetType.MapCreated, new MapPayload { map = world.Map }));
+
+        var units = new List<NetUnit>(world.Units);
+        units.Sort((a, b) => a.unitId.CompareTo(b.unitId));
+        foreach (NetUnit unit in units) {
+            outbox.SendTo(playerId, NetMsg.Create(NetType.UnitSpawned, unit));
         }
     }
 
@@ -95,8 +101,11 @@ public class ServerLogic {
 
         var req = msg.Read<StartUnitPayload>();
 
-        if (!world.TryReserveStartUnit(senderId))
-            return "Start unit is already spawned.";
+        // A returning player already has his units (the snapshot gave them back): nothing to do.
+        if (!world.TryReserveStartUnit(senderId)) {
+            Log.Info($"[Server] Player {senderId} already has a start unit, request ignored.");
+            return null;
+        }
 
         int spawnX = req.x;
         int spawnY = req.y;

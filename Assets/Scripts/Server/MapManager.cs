@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Tilemaps;
+using System.Collections.Generic;
 
 // The scene object: holds the references set in the Inspector and connects the parts.
 //   HexLayout       tile <-> Tilemap cell
@@ -13,12 +14,32 @@ public class MapManager : MonoBehaviour {
     public GameObject[] unitPrefs;
     public Tilemap tilemap;
     public Vector2Int offset = Vector2Int.zero;
+    [Header("Fog of war")]
+    public bool fogOfWar = true;
+    [Tooltip("Material with the shader Tecopiljo/FogOfWar (Assets/Shaders/FogOfWar.shader)")]
+    public Material fogMaterial;
+    public Color fogColor = new Color(0.01f, 0.015f, 0.04f, 1f);
+    [Range(0f, 1f)] public float fogDarkness = 0.97f;
+    [Tooltip("Width of the soft edge of the light, in tiles")]
+    public float fogSoftness = 0.8f;
+    [Tooltip("How fast the lights follow the units and grow (1/second)")]
+    public float fogSpeed = 12f;
 
     private readonly UnitBoard board = new UnitBoard();
     private readonly TapDetector tap = new TapDetector();
     private readonly UnitSelection selection = new UnitSelection();
 
     private LocalMap map;
+    private FogOfWar fog;
+    private int localPlayerId = -1;
+    private bool fogDirty;
+    private bool fogRepaint;
+
+    // The lights of the fog (tile coordinates, they move and grow smoothly)
+    private readonly LightTracker lights = new LightTracker();
+    private readonly HashSet<int> litUnits = new HashSet<int>(); // units that have a light now
+    private readonly List<VisionSource> sources = new List<VisionSource>();
+    private int flashCounter;
 
     private HexLayout Layout { get { return new HexLayout(offset); } }
 
@@ -36,6 +57,12 @@ public class MapManager : MonoBehaviour {
         remove { selection.OnAbilityModeChanged -= value; }
     }
 
+    // Whose eyes the fog uses (the id from Welcome).
+    public void SetLocalPlayer(int playerId) {
+        localPlayerId = playerId;
+        fogDirty = true;
+    }
+
     // Called by the action panel.
     public void BeginAbility(AbilityId id) {
         selection.BeginAbility(id);
@@ -47,6 +74,17 @@ public class MapManager : MonoBehaviour {
         board.Clear();
         map = null;
         tilemap.ClearAllTiles();
+        DisposeFog();
+
+        lights.Clear();
+        litUnits.Clear();
+    }
+
+    private void DisposeFog() {
+        if (fog != null) {
+            fog.Dispose();
+            fog = null;
+        }
     }
 
     public void RenderMap(MapPayload mapData) {
@@ -66,6 +104,20 @@ public class MapManager : MonoBehaviour {
         }
 
         tilemap.RefreshAllTiles();
+
+        DisposeFog();
+        lights.Clear();
+        litUnits.Clear();
+
+        if (fogOfWar) {
+            if (fogMaterial != null)
+                fog = new FogOfWar(fogMaterial, tilemap, Layout, map.w, map.h);
+            else
+                Debug.LogError("[Fog] Fog Material is not assigned in MapManager: enemies are hidden, but there is no dark layer.");
+        }
+
+        fogDirty = true;
+        fogRepaint = true;
     }
 
     public void RenderUnit(NetUnit netUnit) {
@@ -103,7 +155,74 @@ public class MapManager : MonoBehaviour {
 
         board.Add(view);
 
+        view.SetVisible(!fogOfWar || netUnit.playerIdx == localPlayerId); // an enemy waits for the light check
+        fogDirty = true;
+
         Debug.Log($"[MapManager] Spawned {netUnit.type} on tile [{netUnit.x}, {netUnit.y}]");
+    }
+
+    // A one-time light on a tile (the Flash ability): scouting for a short time.
+    // The enemies inside of it are visible (and can be tapped) until it goes out.
+    public void FlashTile(int x, int y, float radius, float seconds) {
+        if (map == null) return;
+
+        lights.SetTimed(--flashCounter, x, y, radius, seconds); // flash keys are negative, units have positive ids
+    }
+
+    // Once per frame, after all the events of the frame.
+    private void LateUpdate() {
+        if (map == null) return;
+
+        lights.speed = fogSpeed;
+
+        bool refreshEnemies = false;
+        if (fogDirty) {
+            fogDirty = false;
+            SyncUnitLights();
+            refreshEnemies = true; // an enemy could have moved in / out of the light
+        }
+
+        bool animated = lights.Update(Time.deltaTime);
+
+        // A light was added / removed / moved to another tile / a flash ended.
+        if (lights.ConsumeTargetsChanged()) refreshEnemies = true;
+
+        if (refreshEnemies) RefreshEnemyVisibility();
+
+        if (fog != null && (animated || fogRepaint)) {
+            fogRepaint = false;
+            fog.Apply(lights, fogDarkness, fogSoftness, fogColor);
+        }
+    }
+
+    // Every unit of the local player is a light. The lights of the units that are gone shrink and disappear.
+    private void SyncUnitLights() {
+        var alive = new HashSet<int>();
+        foreach (UnitView view in board.All) {
+            if (view.state.playerIdx != localPlayerId) continue;
+
+            UnitDef def = UnitDefs.Get(view.state.type);
+            lights.Set(view.state.unitId, view.state.x, view.state.y, def != null ? def.visionRadius : 1.3f);
+            alive.Add(view.state.unitId);
+        }
+
+        foreach (int key in litUnits) {
+            if (!alive.Contains(key)) lights.Remove(key);
+        }
+
+        litUnits.Clear();
+        litUnits.UnionWith(alive);
+    }
+
+    // Enemies are drawn only inside the light. The check uses where the lights are going,
+    // not where they are drawn right now (the logic does not wait for the animation).
+    private void RefreshEnemyVisibility() {
+        lights.GetTargets(sources);
+
+        foreach (UnitView view in board.All) {
+            bool mine = view.state.playerIdx == localPlayerId;
+            view.SetVisible(!fogOfWar || mine || Vision.IsVisible(view.state.x, view.state.y, sources));
+        }
     }
 
     // Call every frame (NetworkUIController.Update does).
@@ -119,7 +238,12 @@ public class MapManager : MonoBehaviour {
         if (pos.x < 0 || pos.x >= map.w || pos.y < 0 || pos.y >= map.h) return;
 
         Debug.Log($"[Input] Tap: tile [{pos.x}, {pos.y}]");
-        selection.HandleTap(pos, board.At(pos.x, pos.y));
+
+        // A unit in the fog cannot be selected or attacked: for the player the tile is empty.
+        UnitView tapped = board.At(pos.x, pos.y);
+        if (tapped != null && !tapped.IsVisible) tapped = null;
+
+        selection.HandleTap(pos, tapped);
     }
 
     public void MoveUnitVisual(int unitId, int newX, int newY) {
@@ -127,6 +251,7 @@ public class MapManager : MonoBehaviour {
         if (unit == null) return;
 
         board.Move(unit, newX, newY);
+        fogDirty = true;
         unit.transform.position = tilemap.GetCellCenterWorld(Layout.ToCell(new Vector2Int(newX, newY)));
     }
 
@@ -138,6 +263,7 @@ public class MapManager : MonoBehaviour {
         selection.OnUnitGone(view);
         board.Remove(view);
         view.Kill();
+        fogDirty = true;
     }
 
     public void AttackUnit(int attackerId, int targetId, int hp) {
@@ -150,6 +276,8 @@ public class MapManager : MonoBehaviour {
             selection.OnUnitGone(target);
             board.Remove(target);
             target.Kill();
+
+            fogDirty = true;
 
             Debug.Log($"[Client] Unit {targetId} killed");
         } else {

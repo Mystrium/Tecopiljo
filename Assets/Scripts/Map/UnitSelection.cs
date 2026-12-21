@@ -23,7 +23,7 @@ public class UnitSelection {
 
         if (pending != null) {
             // AbilityTarget is only a hint for the UI, the server validates the request anyway.
-            bool tileFits = pending.target == AbilityTarget.Unit ? tapped != null : tapped == null;
+            bool tileFits = pending.target == AbilityTarget.Any || (pending.target == AbilityTarget.Unit ? tapped != null : tapped == null);
 
             if (tileFits) {
                 Debug.Log($"[Input] {pending.name}! {selected.name} -> [{pos.x}, {pos.y}]");
@@ -40,8 +40,10 @@ public class UnitSelection {
             Deselect();
             Select(tapped);
         } else if (selected != null) {
-            // default mode: a tap on a free tile is a move
-            OnAbilityIntent?.Invoke(selected.state.unitId, AbilityId.Move, pos, selected.state.playerIdx);
+            // default mode: a tap on a free tile is a move (if this unit can move: a building cannot)
+            UnitDef def = UnitDefs.Get(selected.state.type);
+            if (def != null && def.Has(AbilityId.Move))
+                OnAbilityIntent?.Invoke(selected.state.unitId, AbilityId.Move, pos, selected.state.playerIdx);
             Deselect();
         }
     }

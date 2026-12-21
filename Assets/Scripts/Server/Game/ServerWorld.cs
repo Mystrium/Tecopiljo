@@ -131,15 +131,4 @@ public class ServerWorld {
         units.Remove(unit.unitId);
         if (grid != null && grid[unit.x, unit.y] == unit) grid[unit.x, unit.y] = null;
     }
-
-    // Returns the removed units (to tell the clients).
-    public List<NetUnit> RemoveUnitsOf(int playerId) {
-        var removed = new List<NetUnit>();
-        foreach (var u in units.Values) {
-            if (u.playerIdx == playerId) removed.Add(u);
-        }
-
-        foreach (var u in removed) RemoveUnit(u);
-        return removed;
-    }
 }

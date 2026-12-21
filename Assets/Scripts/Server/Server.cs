@@ -34,7 +34,9 @@ public class Server : IDisposable, IServerOutbox {
 
     // ID -> connection
     private ConcurrentDictionary<int, ServerConnection> connDict;
-    private int nextConnId = 0;
+    // connection id == player id: a returning player gets his old id (see PlayerRegistry)
+    private PlayerRegistry registry;
+
     // Here the first task will be listener,
     // other tasks will be stored for reading from connections
     private ConcurrentQueue<ServerConnectionMsg> recvQueue;
@@ -148,11 +150,12 @@ public class Server : IDisposable, IServerOutbox {
     }
 
     public void startConnection(TcpClient client) {
-        int connId = nextConnId++;
-
         client.NoDelay = true;
         var stream = client.GetStream();
         stream.WriteTimeout = 3000; // a stuck client must not freeze the host for long
+
+        bool returning;
+        int connId = registry.Connect(AddressKey(client), out returning);
 
         var newConn = new ServerConnection {
             id = connId,
@@ -164,28 +167,46 @@ public class Server : IDisposable, IServerOutbox {
         connDict.TryAdd(connId, newConn);
         newConn.recvTask = Task.Run(() => recvLoop(newConn, newConn.cts.Token));
 
-        Debug.Log($"[Server] New client connected with ID {connId}");
+        string how = returning ? "returned as" : "connected with";
+        Debug.Log($"[Server] Client {how} ID {connId}");
 
         // The new client learns its own id from a private Welcome, everybody else gets PlayerJoined.
         var playerInfo = new PlayerPayload { playerId = connId };
         SendTo(connId, NetMsg.Create(NetType.Welcome, playerInfo));
         Broadcast(NetMsg.Create(NetType.PlayerJoined, playerInfo));
+
+        // The game state belongs to the main thread: the map + units snapshot is sent from there.
+        MainDispatcher.Enqueue(() => logic.OnPlayerConnected(connId, this));
+    }
+
+    // The player is recognised by the IP address (the game is played in a local network).
+    // TODO: a token from the client instead of the IP (several instances on one PC,
+    // the phone got a new IP from DHCP, playing over the internet).
+    private static string AddressKey(TcpClient client) {
+        try {
+            var endPoint = client.Client.RemoteEndPoint as IPEndPoint;
+            if (endPoint == null) return null;
+
+            IPAddress ip = endPoint.Address;
+            if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+            return ip.ToString();
+        } catch {
+            return null;
+        }
     }
 
     private void removeConnection(int connId) {
         if (!connDict.TryRemove(connId, out ServerConnection conn)) return;
 
         stopConnection(conn);
+        registry.Disconnect(connId); // after TryRemove: the id is free only when the old connection is gone
 
         if (serverCTS == null || serverCTS.IsCancellationRequested) return;
 
         NetMsg left = NetMsg.Create(NetType.PlayerDisconnected, new PlayerPayload { playerId = connId });
 
         // Sends are done from the main thread only (plus accept thread under sendLock).
-        MainDispatcher.Enqueue(() => {
-            Broadcast(left);
-            logic.OnPlayerDisconnected(connId, this); // his units disappear for everybody
-        });
+        MainDispatcher.Enqueue(() => Broadcast(left));
     }
 
     private void acceptLoop(CancellationToken token) {
@@ -217,6 +238,7 @@ public class Server : IDisposable, IServerOutbox {
         recvQueue = new ConcurrentQueue<ServerConnectionMsg>();
         recvSignal = new AutoResetEvent(false);
         logic = new ServerLogic(); // TODO: Remove this
+        registry = new PlayerRegistry();
 
         listener.Server.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
         listener.Start();

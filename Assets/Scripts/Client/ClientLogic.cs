@@ -32,6 +32,7 @@ public class ClientLogic : IDisposable {
             { NetType.UnitMoved,          RecvUnitMoved },
             { NetType.UnitAttacked,       RecvUnitAttacked },
             { NetType.UnitRemoved,        RecvUnitRemoved },
+            { NetType.TileFlashed,        RecvTileFlashed },
             { NetType.Error,              RecvError },
         };
 
@@ -102,6 +103,7 @@ public class ClientLogic : IDisposable {
     private void RecvWelcome(NetMsg msg) {
         localPlayerId = msg.Read<PlayerPayload>().playerId;
         Debug.Log($"[ClientGame] Welcome, my player id = {localPlayerId}");
+        mapRenderer.SetLocalPlayer(localPlayerId); // the fog shows the map through the eyes of this player
     }
 
     private void RecvPlayerJoined(NetMsg msg) {
@@ -134,6 +136,12 @@ public class ClientLogic : IDisposable {
     private void RecvUnitAttacked(NetMsg msg) {
         var attackRes = msg.Read<AttackResultPayload>();
         mapRenderer.AttackUnit(attackRes.attackerId, attackRes.targetId, attackRes.newHp);
+    }
+
+    private void RecvTileFlashed(NetMsg msg) {
+        TileFlashedPayload f = msg.Read<TileFlashedPayload>();
+        AbilityDef def = AbilityDefs.Get(AbilityId.Flash);
+        mapRenderer.FlashTile(f.x, f.y, def.radius, def.duration);
     }
 
     private void RecvUnitRemoved(NetMsg msg) {

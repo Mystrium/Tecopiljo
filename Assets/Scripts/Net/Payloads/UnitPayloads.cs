@@ -90,3 +90,17 @@ public struct UnitRemovedPayload : INetPayload {
         unitId = r.ReadInt32();
     }
 }
+
+public class TileFlashedPayload : INetPayload {
+    public int x, y;
+
+    public void Write(BinaryWriter w) {
+        w.Write(x);
+        w.Write(y);
+    }
+
+    public void Read(BinaryReader r) {
+        x = r.ReadInt32();
+        y = r.ReadInt32();
+    }
+}

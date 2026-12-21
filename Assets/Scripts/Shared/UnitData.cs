@@ -3,7 +3,10 @@ using System.IO;
 public enum UnitType : byte {
     NULL = 0,
     Worker = 1,
-    Fighter = 2
+    Fighter = 2,
+    Barracks = 3,
+    Archer = 4,
+    Firefly = 5,
 }
 
 public class NetUnit : INetPayload {

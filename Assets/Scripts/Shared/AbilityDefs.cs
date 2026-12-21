@@ -6,12 +6,18 @@ public enum AbilityId : byte {
     Move = 1,
     Attack = 2,
     SpawnFighter = 3,
+    SpawnWorker = 4,
+    SpawnArcher = 5,
+    BuildBarracks = 6,
+    SpawnFirefly = 7,
+    Flash = 8,
 }
 
 // What the player has to pick for the ability (the UI uses it to choose the targeting mode).
 public enum AbilityTarget : byte {
     Tile,
     Unit,
+    Any
 }
 
 public class AbilityDef {
@@ -19,6 +25,8 @@ public class AbilityDef {
     public string name;          // button text
     public AbilityTarget target;
     public UnitType spawnType;   // != NULL -> the ability spawns this unit on a free tile next to the caster
+    public float radius;   // Flash: how far the light reaches (tile steps)
+    public float duration;
 }
 
 // Static table of all abilities. Used by the server (validation) and by the client (buttons).
@@ -31,6 +39,11 @@ public static class AbilityDefs {
             new AbilityDef { id = AbilityId.Move,         name = "Move",          target = AbilityTarget.Tile },
             new AbilityDef { id = AbilityId.Attack,       name = "Attack",        target = AbilityTarget.Unit },
             new AbilityDef { id = AbilityId.SpawnFighter, name = "Spawn Fighter", target = AbilityTarget.Tile, spawnType = UnitType.Fighter },
+            new AbilityDef { id = AbilityId.SpawnWorker,  name = "Spawn Worker",  target = AbilityTarget.Tile, spawnType = UnitType.Worker },
+            new AbilityDef { id = AbilityId.SpawnArcher,  name = "Spawn Archer",  target = AbilityTarget.Tile, spawnType = UnitType.Archer },
+            new AbilityDef { id = AbilityId.SpawnFirefly, name = "Spawn Firefly", target = AbilityTarget.Tile, spawnType = UnitType.Firefly },
+            new AbilityDef { id = AbilityId.Flash,        name = "Flash",         target = AbilityTarget.Any, radius = 1.3f, duration = 1f },
+            new AbilityDef { id = AbilityId.BuildBarracks, name = "Build Barracks", target = AbilityTarget.Tile, spawnType = UnitType.Barracks },
         };
 
         var result = new Dictionary<AbilityId, AbilityDef>();

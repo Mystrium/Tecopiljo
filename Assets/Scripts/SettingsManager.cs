@@ -45,11 +45,13 @@ public class SettingsManager : MonoBehaviour {
     public void SetFullscreen(bool isFullscreen) { Screen.fullScreen = isFullscreen; }
 
     public void ToggleSettings() {
-        if(!settingsPanel.activeSelf)
+        if(!settingsPanel.activeSelf) {
             settingsPanel.SetActive(true);
-        else {
+            Screen.sleepTimeout = SleepTimeout.SystemSetting;
+        } else {
             settingsPanel.SetActive(false);
             PlayerPrefs.Save();
+            Screen.sleepTimeout = SleepTimeout.NeverSleep;
         }
     }
 }

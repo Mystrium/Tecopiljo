@@ -18,6 +18,8 @@ public class UnitBoard {
         grid = null;
     }
 
+    public IEnumerable<UnitView> All { get { return byId.Values; } }
+
     public UnitView Get(int unitId) {
         UnitView view;
         return byId.TryGetValue(unitId, out view) ? view : null;

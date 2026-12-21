@@ -1859,8 +1859,17 @@ MonoBehaviour:
   unitPrefs:
   - {fileID: 3182116958317933872, guid: c2a111ebc4681804c9b13f5980a33adf, type: 3}
   - {fileID: 5173325902244113881, guid: 5b0787057f7f0974a87946d19fa57587, type: 3}
+  - {fileID: 5173325902244113881, guid: e103f638c073aec4aa6536efabc914f2, type: 3}
+  - {fileID: 3182116958317933872, guid: 69a03673155ae6343bdc97a36befa888, type: 3}
+  - {fileID: 3182116958317933872, guid: 603cb2a361e753344b5f8ce2c2895b44, type: 3}
   tilemap: {fileID: 1237914371}
   offset: {x: -5, y: -5}
+  fogOfWar: 1
+  fogMaterial: {fileID: 2100000, guid: 3cc603edafc9945498f69b08d52da796, type: 2}
+  fogColor: {r: 0.01, g: 0.015, b: 0.04, a: 1}
+  fogDarkness: 0.997
+  fogSoftness: 0.8
+  fogSpeed: 12
 --- !u!4 &563479254
 Transform:
   m_ObjectHideFlags: 0
@@ -4516,8 +4525,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -161.71, y: -312.53}
-  m_SizeDelta: {x: 931.08, y: 39.1879}
+  m_AnchoredPosition: {x: -151.43086, y: -312.53}
+  m_SizeDelta: {x: 910.5218, y: 39.1879}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1683844443
 MonoBehaviour:
