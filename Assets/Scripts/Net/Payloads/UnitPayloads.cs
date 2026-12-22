@@ -104,3 +104,75 @@ public class TileFlashedPayload : INetPayload {
         y = r.ReadInt32();
     }
 }
+
+public struct CloudCreatedPayload : INetPayload {
+    public int id, x, y;
+    public float radius;
+
+    public void Write(BinaryWriter w) {
+        w.Write(id);
+        w.Write(x);
+        w.Write(y);
+        w.Write(radius);
+    }
+
+    public void Read(BinaryReader r) {
+        id = r.ReadInt32();
+        x = r.ReadInt32();
+        y = r.ReadInt32();
+        radius = r.ReadSingle();
+    }
+}
+
+public struct CloudRemovedPayload : INetPayload {
+    public int id;
+
+    public void Write(BinaryWriter w) {
+        w.Write(id);
+    }
+
+    public void Read(BinaryReader r) {
+        id = r.ReadInt32();
+    }
+}
+
+public struct HitResult {
+    public int targetId;
+    public int newHp; // <= 0: the unit is dead
+}
+
+// An area ability: the effect center / radius and every unit that was hit.
+public struct AreaAttackedPayload : INetPayload {
+    public int attackerId, x, y;
+    public float radius;
+    public HitResult[] hits;
+
+    public void Write(BinaryWriter w) {
+        w.Write(attackerId);
+        w.Write(x);
+        w.Write(y);
+        w.Write(radius);
+
+        int n = hits == null ? 0 : hits.Length;
+        w.Write(n);
+        for (int i = 0; i < n; i++) {
+            w.Write(hits[i].targetId);
+            w.Write(hits[i].newHp);
+        }
+    }
+
+    public void Read(BinaryReader r) {
+        attackerId = r.ReadInt32();
+        x = r.ReadInt32();
+        y = r.ReadInt32();
+        radius = r.ReadSingle();
+
+        int n = r.ReadInt32();
+        if (n < 0 || n > 4096) n = 0; // a broken message must not allocate gigabytes
+        hits = new HitResult[n];
+        for (int i = 0; i < n; i++) {
+            hits[i].targetId = r.ReadInt32();
+            hits[i].newHp = r.ReadInt32();
+        }
+    }
+}

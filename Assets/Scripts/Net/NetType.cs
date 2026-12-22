@@ -19,6 +19,9 @@ public enum NetType : byte {
     UnitAttacked = 122,
     UnitRemoved = 123,      // the owner left the game
     TileFlashed = 124,      // a Flash lit a tile: only for the owner of the unit
+    CloudCreated = 125, // a fog cloud appeared (for everybody; also in the snapshot for a late joiner)
+    CloudRemoved = 126, // a fog cloud expired
+    AreaAttacked = 127, // an area ability hit several units at once
 
     Error = 255,            // only to the sender of the failed request
 }

@@ -14,7 +14,8 @@ public class UnitSelection {
     private AbilityDef pending; // null = default mode
 
     // pos: the tapped tile. tapped: the unit on it (or null).
-    public void HandleTap(Vector2Int pos, UnitView tapped) {
+    // blind: the tile is inside of a fog cloud, a unit there cannot be seen but still can be a target.
+    public void HandleTap(Vector2Int pos, UnitView tapped, bool blind = false) {
         // The selected unit can be gone (killed / map reset) while we wait for a target.
         if (pending != null && selected == null) {
             CancelAbility();
@@ -23,7 +24,8 @@ public class UnitSelection {
 
         if (pending != null) {
             // AbilityTarget is only a hint for the UI, the server validates the request anyway.
-            bool tileFits = pending.target == AbilityTarget.Any || (pending.target == AbilityTarget.Unit ? tapped != null : tapped == null);
+            bool tileFits = blind || pending.target == AbilityTarget.Any
+                || (pending.target == AbilityTarget.Unit ? tapped != null : tapped == null);
 
             if (tileFits) {
                 Debug.Log($"[Input] {pending.name}! {selected.name} -> [{pos.x}, {pos.y}]");

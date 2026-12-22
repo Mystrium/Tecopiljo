@@ -231,6 +231,11 @@ public class Server : IDisposable, IServerOutbox {
         }
     }
 
+    // The clock of the server: the host calls it every frame (the main thread).
+    public void Tick(float dt) {
+        if (logic != null) logic.Tick(dt, this);
+    }
+
     public void start(int port) {
         serverCTS = new CancellationTokenSource();
         listener = new TcpListener(IPAddress.Any, port);

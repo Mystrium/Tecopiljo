@@ -37,13 +37,18 @@ public static class UnitDefs {
             },
             // The light carrier: weak, does not fight, but lights a big area around itself.
             new UnitDef {
-                type = UnitType.Firefly, hp = 40, mobility = 5, attackDamage = 0, attackRange = 0, visionRadius = 3f,
-                abilities = new[] { AbilityId.Move, AbilityId.Flash },
+                type = UnitType.Firefly, hp = 40, mobility = 5, attackDamage = 0, attackRange = 3, visionRadius = 2f,
+                abilities = new[] { AbilityId.Move, AbilityId.Flash, AbilityId.Fog, AbilityId.SpawnPsion },
             },
             // A building: does not move and does not attack, only produces units.
             new UnitDef {
                 type = UnitType.Barracks, hp = 200, mobility = 0, attackDamage = 0, attackRange = 0,
                 abilities = new[] { AbilityId.SpawnWorker, AbilityId.SpawnFighter, AbilityId.SpawnArcher, AbilityId.SpawnFirefly },
+            },
+            // The caster of the area ability: weak, hits a whole hexagon from a distance.
+            new UnitDef {
+                type = UnitType.Psion, hp = 60, mobility = 4, attackDamage = 0, attackRange = 4,
+                abilities = new[] { AbilityId.Move, AbilityId.PsiStorm },
             },
         };
 

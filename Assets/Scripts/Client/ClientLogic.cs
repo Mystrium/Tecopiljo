@@ -33,6 +33,9 @@ public class ClientLogic : IDisposable {
             { NetType.UnitAttacked,       RecvUnitAttacked },
             { NetType.UnitRemoved,        RecvUnitRemoved },
             { NetType.TileFlashed,        RecvTileFlashed },
+            { NetType.CloudCreated,       RecvCloudCreated },
+            { NetType.CloudRemoved,       RecvCloudRemoved },
+            { NetType.AreaAttacked,       RecvAreaAttacked },
             { NetType.Error,              RecvError },
         };
 
@@ -142,6 +145,23 @@ public class ClientLogic : IDisposable {
         TileFlashedPayload f = msg.Read<TileFlashedPayload>();
         AbilityDef def = AbilityDefs.Get(AbilityId.Flash);
         mapRenderer.FlashTile(f.x, f.y, def.radius, def.duration);
+    }
+
+    private void RecvCloudCreated(NetMsg msg) {
+        CloudCreatedPayload c = msg.Read<CloudCreatedPayload>();
+        mapRenderer.AddCloud(c.id, c.x, c.y, c.radius);
+    }
+
+    private void RecvCloudRemoved(NetMsg msg) {
+        mapRenderer.RemoveCloud(msg.Read<CloudRemovedPayload>().id);
+    }
+
+    private void RecvAreaAttacked(NetMsg msg) {
+        AreaAttackedPayload a = msg.Read<AreaAttackedPayload>();
+
+        mapRenderer.PlayStorm(a.x, a.y, a.radius);
+        foreach (HitResult h in a.hits)
+            mapRenderer.AttackUnit(a.attackerId, h.targetId, h.newHp); // the same path as an ordinary hit
     }
 
     private void RecvUnitRemoved(NetMsg msg) {

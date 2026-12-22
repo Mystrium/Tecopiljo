@@ -31,6 +31,8 @@ public class ServerLogic {
             { AbilityId.Move,   new MoveAbility() },
             { AbilityId.Attack, new AttackAbility() },
             { AbilityId.Flash,  new FlashAbility() },
+            { AbilityId.Fog,    new FogAbility() },
+            { AbilityId.PsiStorm, new PsiStormAbility() },
         };
 
         // Every spawn ability from the table works with the same class.
@@ -38,6 +40,17 @@ public class ServerLogic {
             if (def.spawnType != UnitType.NULL)
                 abilities[def.id] = new SpawnAbility(def.spawnType);
         }
+    }
+
+    private readonly List<Cloud> expiredClouds = new List<Cloud>();
+
+    // The clock of the server world: the host calls it every frame.
+    public void Tick(float dt, IServerOutbox outbox) {
+        if (!world.HasMap) return;
+
+        world.Clouds.Tick(dt, expiredClouds);
+        foreach (Cloud c in expiredClouds)
+            outbox.Broadcast(NetMsg.Create(NetType.CloudRemoved, new CloudRemovedPayload { id = c.id }));
     }
 
     public void ProcessRequest(int senderId, NetMsg msg, IServerOutbox outbox) {
@@ -73,10 +86,18 @@ public class ServerLogic {
         foreach (NetUnit unit in units) {
             outbox.SendTo(playerId, NetMsg.Create(NetType.UnitSpawned, unit));
         }
+
+        // the clouds that are in the air now
+        foreach (Cloud c in world.Clouds.All) {
+            outbox.SendTo(playerId, NetMsg.Create(NetType.CloudCreated, new CloudCreatedPayload {
+                id = c.id, x = c.x, y = c.y, radius = c.radius,
+            }));
+        }
     }
 
     private string HandleMapInit(int senderId, NetMsg msg, IServerOutbox outbox) {
         var mapInit = msg.Read<MapInitPayload>();
+        world.Clouds.Clear();
 
         if (world.HasMap)
             return "Map is already created.";

@@ -7,6 +7,7 @@ public enum UnitType : byte {
     Barracks = 3,
     Archer = 4,
     Firefly = 5,
+    Psion = 6,
 }
 
 public class NetUnit : INetPayload {

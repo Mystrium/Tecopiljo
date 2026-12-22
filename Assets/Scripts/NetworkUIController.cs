@@ -66,7 +66,8 @@ public class NetworkUIController : MonoBehaviour {
         }
 
         ShowMainMenu();
-        if (string.IsNullOrEmpty(portInput.text)) portInput.text = "7777";
+        ipInput.text = PlayerPrefs.GetString("LastIP", ipInput.text);
+        portInput.text = PlayerPrefs.GetString("LastPort", string.IsNullOrEmpty(portInput.text) ? "7777" : portInput.text);
     }
 
     void Update() {
@@ -76,6 +77,7 @@ public class NetworkUIController : MonoBehaviour {
         }
 
         MapScript.GetClickedTile();
+        server?.Tick(Time.deltaTime);
     }
 
     public void ShowMainMenu() {    mainMenuPanel.SetActive(true);  multiplayerPanel.SetActive(false); innitPanel.SetActive(false); unitPanel.SetActive(false); }
@@ -180,6 +182,14 @@ public class NetworkUIController : MonoBehaviour {
 
         string ip = ipInput.text.Trim();
             bool connected = await connection.ConnectAsync(ip, port);
+
+            if (connected) {
+                // the next time the address is already there
+                PlayerPrefs.SetString("LastIP", ip);
+                PlayerPrefs.SetString("LastPort", portInput.text);
+                PlayerPrefs.Save();
+            }
+
             SetButtonsInteractable(true);
 
             if (connected) {

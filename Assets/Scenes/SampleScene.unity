@@ -1620,6 +1620,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 752c9e64d535da74280abb2bfb0d0708, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  minZoom: 0.5
+  maxZoom: 2
+  wheelFactor: 1.15
 --- !u!114 &519420034
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1862,6 +1865,7 @@ MonoBehaviour:
   - {fileID: 5173325902244113881, guid: e103f638c073aec4aa6536efabc914f2, type: 3}
   - {fileID: 3182116958317933872, guid: 69a03673155ae6343bdc97a36befa888, type: 3}
   - {fileID: 3182116958317933872, guid: 603cb2a361e753344b5f8ce2c2895b44, type: 3}
+  - {fileID: 5173325902244113881, guid: a793097d5b91b254981d6b776eaaf4ad, type: 3}
   tilemap: {fileID: 1237914371}
   offset: {x: -5, y: -5}
   fogOfWar: 1
@@ -1870,6 +1874,14 @@ MonoBehaviour:
   fogDarkness: 0.997
   fogSoftness: 0.8
   fogSpeed: 12
+  fogHexiness: 1
+  cloudColor: {r: 0.62, g: 0.67, b: 0.74, a: 1}
+  cloudDensity: 0.94
+  cloudSpeed: 3
+  stormMaterial: {fileID: 2100000, guid: 6a7893b9d45d72a4b81f5f6764226543, type: 2}
+  stormSeconds: 1.2
+  cameraMargin: 2
+  cameraControls: {fileID: 0}
 --- !u!4 &563479254
 Transform:
   m_ObjectHideFlags: 0

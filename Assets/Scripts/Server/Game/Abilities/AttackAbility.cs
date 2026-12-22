@@ -19,10 +19,7 @@ public class AttackAbility : Ability {
         if (distance > attackRange)
             return $"Targer out of range: {attackRange}, dist: {distance}";
 
-        target.curHealth -= ctx.casterDef.attackDamage;
-
-        if (target.curHealth <= 0)
-            world.RemoveUnit(target);
+        Combat.Damage(world, target, ctx.casterDef.attackDamage);
 
         ctx.outbox.Broadcast(NetMsg.Create(NetType.UnitAttacked, new AttackResultPayload {
             attackerId = attacker.unitId,

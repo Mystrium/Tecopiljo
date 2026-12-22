@@ -21,6 +21,8 @@ public class ServerWorld {
     private readonly Dictionary<int, NetUnit> units = new Dictionary<int, NetUnit>();
     // players (connection ids) that already got their start unit on the current map
     private readonly HashSet<int> playersWithStartUnit = new HashSet<int>();
+    // The fog clouds of the world (the Fog ability).
+    public readonly CloudBoard Clouds = new CloudBoard();
     private int nextUnitId = 1;
 
     public bool HasMap { get { return map != null; } }

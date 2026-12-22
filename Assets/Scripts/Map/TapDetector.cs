@@ -22,6 +22,9 @@ public class TapDetector {
     public bool TryGetTap(out Vector3 screenPos) {
         screenPos = Vector3.zero;
 
+        // A pinch is not a tap: the second finger cancels the press.
+        if (Input.touchCount > 1) pressedOnField = false;
+
         if (Input.GetMouseButtonDown(0)) {
             pressedOnField = !IsPointerOverUI();
             pressPos = Input.mousePosition;

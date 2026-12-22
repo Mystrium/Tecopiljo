@@ -6,7 +6,7 @@ multiplayer
 axial coords
 
 # ToDo
-    hex fog of war light
+    2 light types: near, far
 
 
 # Setting:
